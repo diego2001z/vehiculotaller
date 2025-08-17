@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRUD Vehículos - ECOTEC</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .navbar-brand { font-weight: bold; font-size: 1.5rem; }
+        .vehicle-card { transition: transform 0.2s; height: 100%; }
+        .vehicle-card:hover { transform: translateY(-5px); }
+        .vehicle-image { height: 200px; object-fit: cover; width: 100%; }
+        .price-tag { background: linear-gradient(45deg, #28a745, #20c997); color: rgb(255, 255, 255); font-weight: bold; font-size: 1.2rem; }
+        .search-container { background: linear-gradient(135deg, #131936 0%, #251e75 100%); padding: 2rem 0; margin-bottom: 2rem; }
+        .modal-header { background: linear-gradient(45deg, #090c10, #182b3f); color: rgb(30, 6, 59); }
+        .loading { text-align: center; padding: 3rem; }
+        .alert-floating {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+            min-width: 350px;
+            max-width: 500px;
+            animation: slideIn 0.3s ease-out;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="#"><i class="fas fa-car"></i> ECOTEC - Administración de Vehículos</a>
+            <button class="btn btn-success ms-auto" data-bs-toggle="modal" data-bs-target="#vehicleModal" onclick="openCreateModal()">
+                <i class="fas fa-plus"></i> Agregar Vehículo
+            </button>
+        </div>
+    </nav>
+
+    <!-- Search Section -->
+    <div class="search-container">
+        <div class="container">
+            <div class="row justify-content-center">
+                <div class="col-md-8">
+                    <div class="input-group input-group-lg">
+                        <input type="text" id="searchInput" class="form-control" placeholder="Buscar por marca, modelo o color...">
+                        <span class="input-group-text"><i class="fas fa-search"></i></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="container">
+        <!-- Loading -->
+        <div id="loadingMessage" class="loading">
+            <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;"></div>
+            <h4 class="mt-3">Cargando vehículos...</h4>
+        </div>
+
+        <!-- Vehicles Grid -->
+        <div id="vehiclesContainer" class="row g-4" style="display: none;"></div>
+
+        <!-- No Results -->
+        <div id="noResults" class="text-center" style="display: none;">
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle fa-2x mb-3"></i>
+                <h4>No se encontraron vehículos</h4>
+                <p>Intenta con otros términos de búsqueda</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Vehicle Modal (Create/Update) -->
+    <div class="modal fade" id="vehicleModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalTitle">
+                        <i class="fas fa-plus"></i> Agregar Vehículo
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <form id="vehicleForm" enctype="multipart/form-data">
+                    <div class="modal-body">
+                        <input type="hidden" id="vehicleId" name="id">
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="marca" class="form-label"><i class="fas fa-tag"></i> Marca</label>
+                                    <input type="text" class="form-control" id="marca" name="marca" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="modelo" class="form-label"><i class="fas fa-car"></i> Modelo</label>
+                                    <input type="text" class="form-control" id="modelo" name="modelo" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="color" class="form-label"><i class="fas fa-palette"></i> Color</label>
+                                    <input type="text" class="form-control" id="color" name="color" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="precio" class="form-label"><i class="fas fa-dollar-sign"></i> Precio</label>
+                                    <input type="number" step="0.01" class="form-control" id="precio" name="precio" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="imagen" class="form-label"><i class="fas fa-image"></i> Imagen</label>
+                            <input type="file" class="form-control" id="imagen" name="imagen" accept="image/*">
+                            <div class="form-text">Formatos permitidos: JPG, PNG, GIF</div>
+                        </div>
+
+                        <div id="currentImage" style="display: none;">
+                            <label class="form-label">Imagen actual:</label>
+                            <div>
+                                <img id="currentImagePreview" src="" alt="Imagen actual" class="img-thumbnail" style="max-height: 150px;">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                            <i class="fas fa-times"></i> Cancelar
+                        </button>
+                        <button type="submit" class="btn btn-primary" id="saveButton">
+                            <i class="fas fa-save"></i> <span id="saveButtonText">Guardar</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- View Modal -->
+    <div class="modal fade" id="viewModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-eye"></i> Detalles del Vehículo</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="viewContent">
+                    <!-- Content loaded dynamically -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API_BASE = 'http://localhost:81/vehiculos_crud';
+        let vehiculos = [];
+        let isEditMode = false;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            loadVehicles();
+            setupEventListeners();
+        });
+
+        function setupEventListeners() {
+            document.getElementById('searchInput').addEventListener('input', filterVehicles);
+            document.getElementById('vehicleForm').addEventListener('submit', saveVehicle);
+        }
+
+        // Cargar vehículos
+        async function loadVehicles() {
+            try {
+                showLoading(true);
+                const response = await fetch(`${API_BASE}/listar.php`);
+                
+                if (!response.ok) {
+                    throw new Error(`Error HTTP: ${response.status}`);
+                }
+                
+                vehiculos = await response.json();
+                displayVehicles(vehiculos);
+                
+            } catch (error) {
+                console.error('Error:', error);
+                showError('Error al cargar vehículos: ' + error.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // Mostrar loading
+        function showLoading(show) {
+            document.getElementById('loadingMessage').style.display = show ? 'block' : 'none';
+            document.getElementById('vehiclesContainer').style.display = show ? 'none' : 'block';
+        }
+
+        // Mostrar error
+        function showError(message) {
+            document.getElementById('vehiclesContainer').innerHTML = `
+                <div class="col-12">
+                    <div class="alert alert-danger">
+                        <i class="fas fa-exclamation-triangle"></i> ${message}
+                    </div>
+                </div>
+            `;
+        }
+
+        // Mostrar vehículos
+        function displayVehicles(vehicles) {
+            const container = document.getElementById('vehiclesContainer');
+            const noResults = document.getElementById('noResults');
+            
+            if (vehicles.length === 0) {
+                container.innerHTML = '';
+                noResults.style.display = 'block';
+                return;
+            }
+
+            noResults.style.display = 'none';
+            container.innerHTML = vehicles.map(vehicle => `
+                <div class="col-lg-4 col-md-6">
+                    <div class="card vehicle-card shadow h-100">
+                        <div class="position-relative">
+                            ${vehicle.imagen ? 
+                                `<img src="${vehicle.imagen}" class="card-img-top vehicle-image" alt="${vehicle.marca} ${vehicle.modelo}">` :
+                                `<div class="card-img-top vehicle-image d-flex align-items-center justify-content-center bg-light">
+                                    <i class="fas fa-car fa-3x text-muted"></i>
+                                </div>`
+                            }
+                        </div>
+                        <div class="card-body d-flex flex-column">
+                            <h5 class="card-title">${vehicle.marca} ${vehicle.modelo}</h5>
+                            <p class="card-text">
+                                <i class="fas fa-palette text-primary"></i> 
+                                <strong>Color:</strong> ${vehicle.color}
+                            </p>
+                            <div class="price-tag badge rounded-pill p-2 mb-3 align-self-start">
+                                $${parseFloat(vehicle.precio).toLocaleString('es-ES', {minimumFractionDigits: 2})}
+                            </div>
+                            <div class="mt-auto">
+                                <div class="btn-group w-100" role="group">
+                                    <button class="btn btn-outline-info btn-sm" onclick="viewVehicle(${vehicle.id})">
+                                        <i class="fas fa-eye"></i> Ver
+                                    </button>
+                                    <button class="btn btn-outline-warning btn-sm" onclick="editVehicle(${vehicle.id})">
+                                        <i class="fas fa-edit"></i> Editar
+                                    </button>
+                                    <button class="btn btn-outline-danger btn-sm" onclick="deleteVehicle(${vehicle.id})">
+                                        <i class="fas fa-trash"></i> Eliminar
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Filtrar vehículos
+        function filterVehicles() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const filtered = vehiculos.filter(vehicle => 
+                vehicle.marca.toLowerCase().includes(searchTerm) ||
+                vehicle.modelo.toLowerCase().includes(searchTerm) ||
+                vehicle.color.toLowerCase().includes(searchTerm)
+            );
+            displayVehicles(filtered);
+        }
+
+        // Abrir modal para crear
+        function openCreateModal() {
+            isEditMode = false;
+            document.getElementById('modalTitle').innerHTML = '<i class="fas fa-plus"></i> Agregar Vehículo';
+            document.getElementById('saveButtonText').textContent = 'Guardar';
+            document.getElementById('vehicleForm').reset();
+            document.getElementById('vehicleId').value = '';
+            document.getElementById('currentImage').style.display = 'none';
+            
+            // Limpiar el campo de imagen
+            document.getElementById('imagen').value = '';
+        }
+
+        function viewVehicle(id) {
+            const vehicle = vehiculos.find(v => v.id == id);
+            if (!vehicle) return;
+
+            document.getElementById('viewContent').innerHTML = `
+                <div class="row">
+                    <div class="col-md-6">
+                        ${vehicle.imagen ? 
+                            `<img src="${vehicle.imagen}" class="img-fluid rounded" alt="${vehicle.marca} ${vehicle.modelo}">` :
+                            `<div class="bg-light rounded d-flex align-items-center justify-content-center" style="height: 300px;">
+                                <i class="fas fa-car fa-5x text-muted"></i>
+                            </div>`
+                        }
+                    </div>
+                    <div class="col-md-6">
+                        <h3>${vehicle.marca} ${vehicle.modelo}</h3>
+                        <hr>
+                        <p><strong><i class="fas fa-palette text-primary"></i> Color:</strong> ${vehicle.color}</p>
+                        <p><strong><i class="fas fa-dollar-sign text-success"></i> Precio:</strong> $${parseFloat(vehicle.precio).toLocaleString('es-ES', {minimumFractionDigits: 2})}</p>
+                        <p><strong><i class="fas fa-calendar text-info"></i> Registrado:</strong> ${new Date(vehicle.fecha_creacion).toLocaleDateString('es-ES')}</p>
+                        ${vehicle.fecha_actualizacion ? `<p><strong><i class="fas fa-clock text-warning"></i> Última actualización:</strong> ${new Date(vehicle.fecha_actualizacion).toLocaleDateString('es-ES')}</p>` : ''}
+                    </div>
+                </div>
+            `;
+
+            new bootstrap.Modal(document.getElementById('viewModal')).show();
+        }
+
+        // FUNCIÓN CORREGIDA: Editar vehículo
+        function editVehicle(id) {
+            const vehicle = vehiculos.find(v => v.id == id);
+            if (!vehicle) {
+                console.error('Vehículo no encontrado:', id);
+                showAlert('danger', 'Vehículo no encontrado');
+                return;
+            }
+
+            // Debug: verificar datos del vehículo
+            console.log('Editando vehículo:', vehicle);
+
+            isEditMode = true;
+            document.getElementById('modalTitle').innerHTML = '<i class="fas fa-edit"></i> Editar Vehículo';
+            document.getElementById('saveButtonText').textContent = 'Actualizar';
+            
+            // Limpiar el formulario primero
+            document.getElementById('vehicleForm').reset();
+            
+            // Establecer valores - ASEGURAR QUE EL ID SE ESTABLECE CORRECTAMENTE
+            document.getElementById('vehicleId').value = vehicle.id;
+            document.getElementById('marca').value = vehicle.marca || '';
+            document.getElementById('modelo').value = vehicle.modelo || '';
+            document.getElementById('color').value = vehicle.color || '';
+            document.getElementById('precio').value = vehicle.precio || '';
+
+            // Debug: verificar que el ID se estableció
+            console.log('ID establecido en el campo:', document.getElementById('vehicleId').value);
+            console.log('Datos establecidos:', {
+                id: document.getElementById('vehicleId').value,
+                marca: document.getElementById('marca').value,
+                modelo: document.getElementById('modelo').value,
+                color: document.getElementById('color').value,
+                precio: document.getElementById('precio').value
+            });
+
+            // Manejar imagen actual
+            if (vehicle.imagen) {
+                document.getElementById('currentImage').style.display = 'block';
+                document.getElementById('currentImagePreview').src = vehicle.imagen;
+            } else {
+                document.getElementById('currentImage').style.display = 'none';
+            }
+
+            // Limpiar el input de imagen nueva
+            document.getElementById('imagen').value = '';
+
+            new bootstrap.Modal(document.getElementById('vehicleModal')).show();
+        }
+
+        // FUNCIÓN CORREGIDA: Guardar vehículo con debug
+        async function saveVehicle(e) {
+            e.preventDefault();
+            
+            const form = document.getElementById('vehicleForm');
+            const formData = new FormData(form);
+            const saveButton = document.getElementById('saveButton');
+            
+            // Debug: verificar datos que se están enviando
+            console.log('=== DATOS ENVIADOS ===');
+            console.log('Modo de edición:', isEditMode);
+            console.log('ID del vehículo:', formData.get('id'));
+            console.log('Marca:', formData.get('marca'));
+            console.log('Modelo:', formData.get('modelo'));
+            console.log('Color:', formData.get('color'));
+            console.log('Precio:', formData.get('precio'));
+            console.log('Imagen nueva:', formData.get('imagen') ? formData.get('imagen').name : 'Sin imagen');
+            
+            // Validación adicional para modo edición
+            if (isEditMode && !formData.get('id')) {
+                showAlert('danger', 'Error: ID del vehículo no encontrado');
+                return;
+            }
+            
+            saveButton.disabled = true;
+            saveButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando...';
+
+            try {
+                const url = isEditMode ? `${API_BASE}/actualizar.php` : `${API_BASE}/crear.php`;
+                console.log('Enviando a:', url);
+                
+                const response = await fetch(url, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                console.log('Respuesta del servidor:', result);
+
+                if (result.success) {
+                    bootstrap.Modal.getInstance(document.getElementById('vehicleModal')).hide();
+                    showAlert('success', result.message);
+                    loadVehicles();
+                } else {
+                    showAlert('danger', result.error || 'Error al guardar vehículo');
+                }
+
+            } catch (error) {
+                console.error('Error:', error);
+                showAlert('danger', 'Error al guardar vehículo: ' + error.message);
+            } finally {
+                saveButton.disabled = false;
+                saveButton.innerHTML = `<i class="fas fa-save"></i> <span id="saveButtonText">${isEditMode ? 'Actualizar' : 'Guardar'}</span>`;
+            }
+        }
+
+        // Eliminar vehículo
+        async function deleteVehicle(id) {
+            const vehicle = vehiculos.find(v => v.id == id);
+            if (!vehicle) return;
+
+            if (!confirm(`¿Estás seguro de eliminar el vehículo ${vehicle.marca} ${vehicle.modelo}?\n\nEsta acción no se puede deshacer.`)) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/eliminar.php?id=${id}`, {
+                    method: 'POST'
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showAlert('success', result.message);
+                    loadVehicles();
+                } else {
+                    showAlert('danger', result.error || 'Error al eliminar vehículo');
+                }
+
+            } catch (error) {
+                console.error('Error:', error);
+                showAlert('danger', 'Error al eliminar vehículo');
+            }
+        }
+
+        // Mostrar alertas
+        function showAlert(type, message) {
+            // Remover alertas existentes
+            const existingAlerts = document.querySelectorAll('.alert-floating');
+            existingAlerts.forEach(alert => alert.remove());
+            
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type} alert-dismissible fade show alert-floating`;
+            
+            const iconClass = type === 'success' ? 'check-circle' : 
+                             type === 'danger' ? 'exclamation-triangle' : 
+                             type === 'warning' ? 'exclamation-circle' : 'info-circle';
+            
+            alertDiv.innerHTML = `
+                <i class="fas fa-${iconClass}"></i> ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            
+            document.body.appendChild(alertDiv);
+            
+            // Auto-remove después de 5 segundos
+            setTimeout(() => {
+                if (alertDiv.parentNode) {
+                    alertDiv.remove();
+                }
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
